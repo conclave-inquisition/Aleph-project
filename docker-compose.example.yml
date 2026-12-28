@@ -39,6 +39,28 @@ services:
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+  commissar-worker:                 # Outbox 워커: 판정 기록 → events.json(Wazuh) / Shuffle
+    build:
+      context: .
+      dockerfile: core/Dockerfile
+    container_name: commissar-worker
+    command: ["python", "-m", "core.app.outbox_worker"]
+    env_file: ./worker.env          # PGPASSWORD (+ 선택 COMMISSAR_SHUFFLE_URL). HMAC 키는 넣지 않는다
+    environment:
+      PGHOST: commissar-db
+      PGUSER: commissar_app
+      PGDATABASE: commissar
+      COMMISSAR_EVENTS_FILE: /var/log/commissar/events.json
+    volumes:
+      - ./logs:/var/log/commissar   # 운영: 호스트 /var/log/commissar (uid 10001 쓰기)
+    depends_on:
+      commissar-db:
+        condition: service_healthy
+    networks: [commissar-net]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
 volumes:
   commissar-db:
 networks:
