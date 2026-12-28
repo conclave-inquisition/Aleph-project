@@ -65,3 +65,17 @@ def test_gate_request_matches_contract(monkeypatch):
            "GITEA_PUSHER_NAME": "dev01", "GITEA_PUSHER_ID": "2"}
     req = g.build_request(env, g.ZERO, "b" * 40, "refs/heads/main", ["b" * 40], ["README.md"])
     CodeGateRequest.model_validate(req)          # extra=forbid 정본 규격 통과
+
+
+def test_alert_group_key_and_summary():
+    t0 = datetime.now(timezone.utc)
+    a = _row(json.dumps({"decision": "BLOCK", "reasons": "SECRET:x.y", "head_sha": "a" * 40}))
+    b = _row(json.dumps({"decision": "BLOCK", "reasons": "SECRET:x.z", "head_sha": "b" * 40}))
+    c = _row(json.dumps({"decision": "BLOCK", "reasons": "TAMPERING:x.w", "head_sha": "c" * 40}))
+    a["occurred_at"] = b["occurred_at"] = c["occurred_at"] = t0
+    assert w.group_key(a) == w.group_key(b)          # 같은 사람·레포·판정·분류는 한 묶음
+    assert w.group_key(a) != w.group_key(c)          # 분류가 다르면 따로 즉시 알림
+    s = w.summary_event([a, b, c], "repeat")
+    assert s["count"] == 3 and s["summary"] is True
+    assert "BLOCK:SECRET 2건" in s["attributes"]["reasons"]
+    assert set(s["attributes"]) >= {"decision", "reasons", "head_sha"}   # Shuffle 템플릿 필드 유지
