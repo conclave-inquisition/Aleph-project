@@ -1,0 +1,59 @@
+<!--
+  커밋사르 판정 → Wazuh 규칙 (100400~100499). Outbox 워커가 쓰는 events.json(json 형식)을 읽는다.
+  2단계(AI 판정) 연동 목록에 넣지 말 것: 커밋사르는 자체 판정을 마친 탐지 출처.
+  매니저: /var/ossec/etc/rules/lab_commissar_rules.xml 로 설치
+-->
+<group name="commissar,codegate,">
+  <rule id="100400" level="0">
+    <decoded_as>json</decoded_as>
+    <field name="event_source">^commissar-core$</field>
+    <description>커밋사르 이벤트</description>
+  </rule>
+
+  <rule id="100401" level="3">
+    <if_sid>100400</if_sid>
+    <field name="attributes.decision">^PASS$</field>
+    <description>커밋사르 PASS: $(repository_full_name) by $(actor_id)</description>
+  </rule>
+
+  <rule id="100402" level="10">
+    <if_sid>100400</if_sid>
+    <field name="attributes.decision">^REVIEW$</field>
+    <description>커밋사르 검토 필요(REVIEW): $(repository_full_name) by $(actor_id) - $(attributes.reasons)</description>
+  </rule>
+
+  <rule id="100403" level="10">
+    <if_sid>100400</if_sid>
+    <field name="attributes.decision">^ERROR$</field>
+    <description>커밋사르 분석 오류(ERROR, Fail-Closed): $(repository_full_name) by $(actor_id) - $(attributes.error_code)</description>
+  </rule>
+
+  <rule id="100404" level="12">
+    <if_sid>100400</if_sid>
+    <field name="attributes.decision">^BLOCK$</field>
+    <description>커밋사르 커밋 차단(BLOCK): $(repository_full_name) by $(actor_id) - $(attributes.reasons)</description>
+    <group>commissar_block,</group>
+  </rule>
+
+  <rule id="100405" level="13">
+    <if_sid>100404</if_sid>
+    <field name="attributes.reasons">SECRET:</field>
+    <description>커밋사르 비밀값 커밋 차단: $(repository_full_name) by $(actor_id)</description>
+    <mitre><id>T1552.001</id></mitre>
+    <group>commissar_block,</group>
+  </rule>
+
+  <rule id="100406" level="14">
+    <if_sid>100404</if_sid>
+    <field name="attributes.reasons">TAMPERING:</field>
+    <description>커밋사르 게이트·워크플로 변조 시도 차단: $(repository_full_name) by $(actor_id)</description>
+    <mitre><id>T1562.001</id></mitre>
+    <group>commissar_block,</group>
+  </rule>
+
+  <rule id="100410" level="12" frequency="3" timeframe="600">
+    <if_matched_group>commissar_block</if_matched_group>
+    <same_field>actor_id</same_field>
+    <description>커밋사르 반복 위반: $(actor_id) 10분 안에 차단 3회 이상</description>
+  </rule>
+</group>
