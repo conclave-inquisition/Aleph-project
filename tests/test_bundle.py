@@ -46,6 +46,16 @@ def workspace(tmp_path: Path):
         remove_run_dir(root, run_id)
 
 
+def _assert_mode(path: Path, expected: int) -> None:
+    """리눅스는 정확한 권한을 본다. Windows 는 권한 비트가 없어 파일의 읽기 전용 표시만 본다."""
+    mode = stat.S_IMODE(path.stat().st_mode)
+    if os.name == "nt":
+        if path.is_file() and not (expected & stat.S_IWUSR):
+            assert not (mode & stat.S_IWRITE)
+        return
+    assert mode == expected
+
+
 def _info(
     name: str, size: int, kind: bytes = tarfile.REGTYPE, linkname: str = ""
 ) -> tarfile.TarInfo:
@@ -156,9 +166,9 @@ def test_extracts_files_and_skips_manifest(workspace) -> None:
         hashlib.sha256(extracted.read_bytes()).hexdigest()
         == hashlib.sha256(CONTENT).hexdigest()
     )
-    assert stat.S_IMODE(extracted.stat().st_mode) == 0o400
-    assert stat.S_IMODE((dest / "src").stat().st_mode) == 0o500
-    assert stat.S_IMODE(dest.stat().st_mode) == 0o500
+    _assert_mode(extracted, 0o400)
+    _assert_mode(dest / "src", 0o500)
+    _assert_mode(dest, 0o500)
     assert not (dest / MANIFEST_NAME).exists()
     assert not (dest / "old").exists()
 
