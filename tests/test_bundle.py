@@ -26,6 +26,7 @@ from core.app.bundle import (
     finalize_queued_run,
     purge_workspace_root,
     remove_run_dir,
+    run_dir_path,
 )
 
 HEAD = "ab" * 20
@@ -678,3 +679,27 @@ def test_finalize_queued_writes_decision_without_rebuilding_request() -> None:
 )
 def test_optional_postgres_scenarios() -> None:
     pytest.skip("PostgreSQL 통합은 엔드포인트 연결 뒤에 실행한다")
+
+
+def test_run_dir_path_accepts_only_uuid_directly_under_root(tmp_path: Path) -> None:
+    run_id = uuid4()
+    path = run_dir_path(tmp_path, run_id)
+    assert path is not None and path.name == str(run_id)
+    assert path.parent == Path(os.path.realpath(tmp_path))
+    assert run_dir_path(tmp_path, str(run_id).upper()) == path
+    for bad in ("../x", "..", "", "a/b", "/etc", str(run_id) + "/..", None):
+        assert run_dir_path(tmp_path, bad) is None
+
+
+def test_remove_run_dir_ignores_non_uuid_and_files(tmp_path: Path) -> None:
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "keep.txt").write_text("keep", encoding="utf-8")
+    root = tmp_path / "ws"
+    root.mkdir()
+    remove_run_dir(root, "../outside")  # type: ignore[arg-type]
+    assert (outside / "keep.txt").exists()
+    run_id = uuid4()
+    (root / str(run_id)).write_text("file", encoding="utf-8")
+    remove_run_dir(root, run_id)
+    assert (root / str(run_id)).exists()
