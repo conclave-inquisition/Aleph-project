@@ -63,8 +63,14 @@ services:
       PGUSER: commissar_app
       PGDATABASE: commissar
       COMMISSAR_EVENTS_FILE: /var/log/commissar/events.json
+      # 기본 경로. 파일이 없으면 멘션만 빠지고 Track 1 은 그대로다.
+      COMMISSAR_DISCORD_MAP: /etc/commissar/discord-map.json
     volumes:
       - ./logs:/var/log/commissar   # 운영: 호스트 /var/log/commissar (uid 10001 쓰기)
+      # 매핑 파일은 공개 레포에 넣지 않는다. 호스트에 파일을 먼저 만든 뒤 아래 줄의 주석을 푼다.
+      # (파일이 없는데 연결하면 Docker 가 그 경로에 빈 디렉터리를 만든다)
+      # 운영: /opt/commissar/discord-map.json (root:10001, 640) 를 읽기 전용으로 연결.
+      # - /opt/commissar/discord-map.json:/etc/commissar/discord-map.json:ro
     depends_on:
       commissar-db:
         condition: service_healthy

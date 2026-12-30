@@ -65,6 +65,7 @@ from core.app.bundle import (
     finalize_queued_run,
     purge_workspace_root,
     remove_run_dir,
+    run_dir_path,
     workspace_root,
 )
 from core.app.interfaces import AIAnalyzer, DecisionEngine, DecisionOutcome, ScanContext, StaticAnalyzer
@@ -165,7 +166,9 @@ def _mkdir_run(run_id: UUID) -> Path:
     root = workspace_root()
     if root.is_symlink() or not root.is_dir():
         raise BundleError("WORKSPACE_ERROR")
-    dest = root / str(run_id)
+    dest = run_dir_path(root, run_id)
+    if dest is None:
+        raise BundleError("WORKSPACE_ERROR")
     try:
         os.mkdir(dest, 0o700)
     except OSError:

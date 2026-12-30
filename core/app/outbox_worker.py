@@ -21,6 +21,7 @@ DB 접속은 Core와 같은 PG* 환경변수, 앱 계정(commissar_app)은 integ
 환경변수:
   COMMISSAR_EVENTS_FILE   기본 /var/log/commissar/events.json
   COMMISSAR_SHUFFLE_URL   (선택) Shuffle 웹훅 주소. 비밀값 취급 → env_file 로만 넣는다
+  COMMISSAR_DISCORD_MAP   (선택) Gitea 이름 → Discord ID. 기본 /etc/commissar/discord-map.json
   OUTBOX_INTERVAL_SECONDS 기본 3
   ALERT_GROUP_WINDOW_SECONDS 기본 600 (같은 묶음 요약 창)
   ALERT_STALE_SECONDS     기본 1800 (이보다 오래된 판정은 밀린 알림 요약으로)
@@ -40,6 +41,7 @@ from typing import Any, Dict, Optional
 import asyncpg
 
 from contracts.models_v1_2_3 import WazuhEventEnvelope
+from core.app import track2
 
 log = logging.getLogger("commissar.outbox")
 
@@ -53,6 +55,8 @@ GROUP_WINDOW = float(os.environ.get("ALERT_GROUP_WINDOW_SECONDS", "600"))
 STALE_AFTER = float(os.environ.get("ALERT_STALE_SECONDS", "1800"))
 GROUPED = "GROUPED"             # 반복 요약으로 나감
 GROUPED_STALE = "GROUPED_STALE" # 밀린 알림 요약으로 나감 (새 묶음 판단에는 쓰지 않음)
+# 프로세스당 하나. 파일 mtime 이 바뀌면 DiscordMap 이 다시 읽는다.
+discord_map = track2.DiscordMap()
 
 PICK_SQL = """
 SELECT d.delivery_id, d.target_system, d.target_workflow, d.attempt_count,
@@ -172,8 +176,11 @@ def write_event(doc: Dict[str, Any]) -> None:
         os.close(fd)
 
 
-def post_shuffle(doc: Dict[str, Any], workflow: Optional[str]) -> None:
-    body = json.dumps({"workflow": workflow, "event": doc}, ensure_ascii=False).encode()
+def post_shuffle(doc: Dict[str, Any], workflow: Optional[str], targeted: Optional[Dict[str, Any]] = None) -> None:
+    body_obj: Dict[str, Any] = {"workflow": workflow, "event": doc}
+    if targeted is not None:
+        body_obj["targeted"] = targeted
+    body = json.dumps(body_obj, ensure_ascii=False).encode()
     req = urllib.request.Request(SHUFFLE_URL, data=body, method="POST",
                                  headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=10) as r:
@@ -221,10 +228,49 @@ async def _mark_grouped(conn, ids, code: str = GROUPED) -> None:
             WHERE delivery_id = ANY($1::uuid[])""", list(ids), code)
 
 
+async def _targeted_for_row(conn, row, kind: str, repeat_extra: Optional[int] = None) -> Optional[Dict[str, Any]]:
+    """실패하면 None. 호출한 쪽은 Track 1 전송을 그대로 한다."""
+    try:
+        attrs = _attrs(row)
+        if not track2.should_target(attrs.get("decision"), kind):
+            return None
+        try:
+            # run_once 가 연 트랜잭션 안이다. 여기서 쿼리가 실패하면 PostgreSQL 은 트랜잭션 전체를
+            # "aborted" 로 만들어 뒤의 mark_ok 까지 실패한다 → 롤백 → 다음 주기에 같은 알림을 또 보낸다.
+            # 그래서 savepoint(중첩 트랜잭션)로 감싸 실패를 이 조회에만 가둔다.
+            async with conn.transaction():
+                fetched = await conn.fetch(track2.FINDINGS_SQL, row["run_id"])
+        except Exception as exc:  # noqa: BLE001  조회 실패는 targeted 만 뺀다
+            log.warning("findings 조회 실패, targeted 생략 (%s)", type(exc).__name__)
+            return None
+        findings = [{
+            "category": rec["category"], "rule_id": rec["rule_id"], "file_path": rec["file_path"],
+            "title": rec["title"], "remediation": rec["remediation"],
+        } for rec in fetched]
+        try:
+            discord_id = discord_map.get(row["actor_id"])
+        except Exception as exc:  # noqa: BLE001
+            log.warning("discord-map 조회 실패, targeted 생략 (%s)", type(exc).__name__)
+            return None
+        return track2.try_targeted(
+            actor=row["actor_id"], repo=row["repository_full_name"],
+            head_sha=attrs.get("head_sha") or "", findings=findings,
+            reasons=attrs.get("reasons") or "", discord_id=discord_id, repeat_extra=repeat_extra,
+        )
+    except Exception as exc:  # noqa: BLE001  경로·내용은 로그에 넣지 않는다
+        log.warning("targeted 생략 (%s)", type(exc).__name__)
+        return None
+
+
 async def _send_summary(conn, rows, kind: str) -> bool:
     ids = [r["delivery_id"] for r in rows]
+    targeted = None
+    if kind == "repeat":
+        last = max(rows, key=lambda r: r["occurred_at"])
+        extra = len(rows) - 1
+        targeted = await _targeted_for_row(conn, last, "repeat", extra if extra > 0 else None)
     try:
-        await asyncio.to_thread(post_shuffle, summary_event(rows, kind), rows[0]["target_workflow"])
+        await asyncio.to_thread(post_shuffle, summary_event(rows, kind), rows[0]["target_workflow"], targeted)
     except Exception as e:
         for r in rows:
             await mark_fail(conn, r["delivery_id"], r["attempt_count"], f"SHUFFLE_{type(e).__name__}")
@@ -267,7 +313,8 @@ async def _shuffle(conn) -> int:
         if k not in last_sent:                      # 이 묶음의 첫 알림 → 즉시
             leader, held = items[0], items[1:]
             try:
-                await asyncio.to_thread(post_shuffle, build_envelope(leader), leader["target_workflow"])
+                targeted = await _targeted_for_row(conn, leader, "single")
+                await asyncio.to_thread(post_shuffle, build_envelope(leader), leader["target_workflow"], targeted)
                 await mark_ok(conn, leader["delivery_id"])
                 last_sent[k] = now
                 done += 1
@@ -323,3 +370,4 @@ async def main() -> None:
 
 if __name__ == "__main__":
     asyncio.run(main())
+# END OF outbox_worker.py

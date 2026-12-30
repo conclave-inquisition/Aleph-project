@@ -493,28 +493,35 @@ def _relax(path: Path) -> None:
             return
 
 
-def _direct_child(root: Path, name: str) -> Path | None:
-    if not root.is_dir() or root.is_symlink():
+def run_dir_path(root: Path, run_id: object) -> Path | None:
+    """root 바로 아래 run 폴더 경로. run_id 는 UUID 형식만 받는다.
+
+    run_id 는 URL 에서 온 값이라 경로를 만들 때 두 번 확인한다.
+    1) UUID 로 다시 만들어 글자 종류를 고정(16진수와 '-' 만)
+    2) 정규화한 경로가 root 안쪽인지 접두사로 확인 (경로 조작 방어, CodeQL py/path-injection 권장 형태)
+    """
+    try:
+        name = str(UUID(str(run_id)))
+    except (ValueError, TypeError, AttributeError):
         return None
-    if name != Path(name).name or name in ("", ".", ".."):
+    base = os.path.realpath(root)
+    full = os.path.normpath(os.path.join(base, name))
+    if not full.startswith(base + os.sep) or os.path.dirname(full) != base:
         return None
-    candidate = root / name
-    if candidate.is_symlink():
-        return candidate
-    if not candidate.exists():
-        return None
-    if candidate.parent.resolve() != root.resolve():
-        return None
-    return candidate
+    return Path(full)
 
 
 def remove_run_dir(root: Path, run_id: UUID) -> None:
     """root 의 직접 자식만 지운다. 심볼릭 링크는 따라가지 않고 링크만 제거한다."""
-    target = _direct_child(root, str(run_id))
+    if not root.is_dir() or root.is_symlink():
+        return
+    target = run_dir_path(root, run_id)
     if target is None:
         return
     if target.is_symlink():
         target.unlink()
+        return
+    if not target.is_dir():
         return
     _relax(target)
     shutil.rmtree(target)
