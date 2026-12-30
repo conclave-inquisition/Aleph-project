@@ -262,3 +262,8 @@ CI(`.github/workflows/ci.yml` 의 `pytest -q`)에서 DB 없이 돌아가야 한�
 ## 진행 기록
 - 2026-12-29 작성(3A). 같은 날 `COMMISSAR_BUNDLE_MODE` 기본값을 `off` 로 변경(통합 시기까지 운영 영향 없게).
 - 2026-12-29 기준 main `5ef4b69`, PR #1~#5 모두 병합, 열린 브랜치 없음. `core/app/main.py`·`core/gate_cli/` 는 3A 만, `modules/p1/` 은 p1 만 수정해 왔다. 제안 v1.2.4 의 "결정할 것" 세 가지 중 묶음 내용(전체 파일)·상한·상태값(정본 변경 없이 QUEUED 유지)을 이 문서에서 확정.
+- 2026-12-30 1단계 완료 (`bundle.py`, `tests/test_bundle.py`). 검토: `_chmod_tree` 는 파일 0o400·디렉터리 0o500 이고 안쪽부터, `_wipe` 는 `_relax` 부터, `_open_flags` 에 Windows `O_BINARY`.
+- 2026-12-30 2단계 완료 (`main.py`, `tests/test_main_bundle.py`). 검토: 대기 중 DB·응답은 QUEUED, 겹친 PUT 은 409 이고 run 을 끝내지 않음, 실패한 PUT 은 만든 폴더를 지움, `accept_bundle` 은 `asyncio.to_thread`, PUT 성공 status 는 RUNNING.
+- 2026-12-30 3단계 완료 (`gate_cli.py`, `tests/test_gate_cli_bundle.py`). 검토: `diff-tree -z` 로 한글·공백 경로를 받고, 삭제는 `ls-tree` 가 비었을 때만, 확인 실패는 거부, git 출력은 UTF-8, 리눅스에서는 경로를 UTF-8 바이트로 넘김.
+- 2026-12-30 4단계: `tools/test_client.py` 에 bundle-ok·bundle-traversal·bundle-mismatch (묶음은 `gate_cli.build_bundle`), compose 이미지 `commissar-core:0.3` 과 작업 폴더 bind mount, `.env.example` 상한 변수, 제안에 구현 상태.
+<!-- END OF TASK-3A-01-code-bundle.md -->
