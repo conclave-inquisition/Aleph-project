@@ -1,0 +1,4 @@
+# 스캐너 이미지의 /opt/tools 에만 설치한다. 서비스와 같은 곳에 설치하지 않는다.
+semgrep==1.190.0
+ruff==0.17.8
+# END OF requirements-tools.txt
