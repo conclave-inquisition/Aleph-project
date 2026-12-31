@@ -1,111 +1,91 @@
 # VMGuard
 
-VMware 우분투를 10분마다 백업(스냅샷, 최대 3개)하고, 침입이 감지되면 그 직전 상태로 되돌립니다.
+Windows의 VMware Workstation에서 Ubuntu VM 하나를 보호합니다. Windows 호스트에서 두 프로그램을 실행합니다.
 
-| 위치 | 파일 | 역할 |
-|---|---|---|
-| Windows | `vmguard.py`, `config.json` | 백업, 오래된 백업 삭제, 복원 |
-| 우분투 | `guest/` | 침입 감지 후 Windows에 알림 |
+| 프로그램 | 역할 |
+| --- | --- |
+| `vmguard.py run` | Ubuntu 감지 에이전트의 경보를 읽고, 10분마다 VMware 스냅샷을 만들고, 성공한 최신 백업 1개를 보관합니다. |
+| `discord_recovery.py` | 지정한 Discord 채널에 보안 경고를 보내고, 등록된 관리자가 Google Authenticator OTP로 승인하면 해당 스냅샷으로 복원합니다. |
 
-## 설치 (어느 PC에서나 같습니다)
+## 설치
 
-필요한 것: Windows, VMware Workstation(스냅샷이 없는 VMware Player는 불가), [Python](https://www.python.org/downloads/) 3.8 이상(설치할 때 "Add python.exe to PATH" 선택), Ubuntu 18.04 이상, 암호화하지 않은 VM
+Windows 호스트에 VMware Workstation, Python 3.11 이상, 보호할 Ubuntu VM이 필요합니다. 두 Windows 프로그램을 같은 호스트 계정으로 실행합니다.
 
-PC마다 다른 `config.json`과 `data` 폴더는 저장소에 없으며, 설치할 때 새로 만들어집니다.
+### 1. Ubuntu 감지 에이전트
 
-### 1. 우분투
-VMware의 우분투 터미널에 붙여 넣습니다.
-
-```bash
-sudo apt-get update && sudo apt-get install -y git
-git clone --depth 1 https://github.com/conclave-inquisition/Aleph-project.git ~/Aleph-project
-sudo bash ~/Aleph-project/infra/vmguard/guest/install.sh
-```
-
-백신(ClamAV) 검사도 함께 쓰려면 마지막 줄 대신 아래를 실행합니다. 메모리를 1GB 이상 더 씁니다.
+Ubuntu VM 안에서 저장소를 내려받은 다음 실행합니다.
 
 ```bash
-sudo bash ~/Aleph-project/infra/vmguard/guest/install.sh --with-clamav
+sudo bash infra/vmguard/guest/install.sh
+systemctl status vmguard-agent
 ```
 
-| 할 일 | 우분투 명령어 |
-|---|---|
-| 동작 확인 | `systemctl status vmguard-agent` |
-| 감지 기록 보기 | `sudo journalctl -u vmguard-agent -f` |
-| 업데이트 | `git -C ~/Aleph-project pull && sudo bash ~/Aleph-project/infra/vmguard/guest/install.sh` |
-| 제거 | `sudo bash ~/Aleph-project/infra/vmguard/guest/install.sh --uninstall` |
+ClamAV 감지도 사용하려면 설치 명령에 `--with-clamav`를 추가합니다. 게스트의 `/etc/vmguard/agent.json`에서 감지 규칙을 조정할 수 있습니다. `restore` 단계의 경보는 복원 검토 요청을 만들고, `warn` 단계의 경보는 Discord에 알림을 보냅니다.
 
-우분투 쪽만 설치하면 감지만 하고 백업과 복원은 되지 않습니다. 아래 Windows 설치도 필요합니다.
+### 2. Windows 백업 프로그램
 
-홈 폴더에 생기는 `000_DO_NOT_TOUCH_vmguard`는 미끼 폴더입니다. **수정하거나 지우면 복원이 실행됩니다.**
+Windows에서 `infra/vmguard`를 열고 `setup.bat`을 실행합니다. 보호할 Ubuntu VM을 고르면 `config.json`이 생성됩니다. 이미 설정 파일이 있다면 같은 VM을 지정한 상태에서 `"discord_approval": true`인지 확인합니다. 이 모드의 백업 주기는 600초이고 보관 수는 1개입니다.
 
-### 2. Windows
-저장소 페이지에서 **Code → Download ZIP**으로 받아 압축을 풀고 `infra/vmguard` 폴더를 엽니다.
-`setup.bat`을 더블클릭합니다. VMware와 VM을 자동으로 찾아 목록을 보여 주면 보호할 우분투를 고르고, 로그온할 때 자동으로 시작할지 정합니다. VM을 옮기거나 바꿨을 때도 다시 실행하면 됩니다.
+자동 시작을 등록하지 않았다면 PowerShell 창에서 실행합니다.
 
-자동 시작을 쓰지 않으면 이 폴더에서 직접 실행합니다. 창을 닫으면 멈춥니다.
+```powershell
+python vmguard.py run
+```
 
-    python vmguard.py run
+### 3. Windows Discord 봇
 
-자동 시작 해제:
+Discord Developer Portal에서 봇을 만들고 해당 서버에 설치합니다. 관리자만 볼 수 있는 텍스트 채널에서 봇에 **채널 보기**와 **메시지 보내기** 권한을 부여합니다. Discord의 개발자 모드를 켜면 서버, 채널, 관리자 사용자 ID를 복사할 수 있습니다.
 
-    powershell -ExecutionPolicy Bypass -File autostart.ps1 -Remove
+같은 `infra/vmguard` 폴더의 두 번째 PowerShell 창에서 의존성을 설치합니다.
 
-PC 한 대에서 VM 하나를 보호합니다. 여러 개를 보호하려면 폴더를 VM마다 따로 두고 각각 `python vmguard.py run`으로 실행하세요(자동 시작은 하나만 등록됩니다).
+```powershell
+python -m pip install -r requirements-discord.txt
+```
 
-## 명령
+각 관리자에게 VMGuard 전용 키를 하나씩 발급합니다. 아래 명령은 개인 Windows 터미널에서 실행합니다. 각 관리자 기기의 Google Authenticator에서 **설정 키 입력 → 시간 기준**을 선택하고 키를 등록합니다.
+
+```powershell
+python -c "import pyotp; print(pyotp.random_base32())"
+```
+
+Windows 호스트에 `discord-secret.json`을 만들고 호스트 실행 계정만 읽을 수 있게 권한을 설정합니다. 아래 자리 표시자를 발급받은 값으로 교체합니다. `admin_totp`에 관리자 사용자 ID와 각자의 키를 추가할 수 있습니다.
+
+```json
+{
+  "token": "<Discord 봇 토큰>",
+  "guild_id": "<Discord 서버 ID>",
+  "channel_id": "<Discord 채널 ID>",
+  "admin_totp": {
+    "<관리자 Discord 사용자 ID>": "<해당 관리자의 32자리 Base32 등록 키>"
+  }
+}
+```
+
+기존 Discord 계정 로그인용 OTP와 별도로 VMGuard 항목을 등록합니다. Discord는 제출한 코드를 상호작용 데이터로 봇에 전달합니다. OTP는 Discord 채팅에 입력하면 안 됩니다. Python 프로그램은 코드를 저장하거나 알림에 넣지 않습니다. Windows와 휴대전화의 시간을 자동 동기화합니다.
+
+```powershell
+python discord_recovery.py
+```
+
+두 프로그램이 같은 `config.json`과 상태 폴더를 사용합니다. 설치한 폴더 외부의 파일을 쓰는 경우 두 프로그램에 같은 `--config` 경로를 전달하고, 봇의 비밀 설정은 `--discord-config`로 지정할 수 있습니다.
+
+## 복원 과정
+
+1. **VMGuard 보안 이슈** 메시지에서 사건 ID와 복원 후보를 확인합니다. VMGuard는 침입 시작 추정 시각보다 앞선 관리 스냅샷을 선택하고, 검토 중에는 백업 교체를 보류합니다.
+2. 등록된 관리자 한 명이 **복원 승인**을 누르고 Google Authenticator의 6자리 코드를 제출합니다. 승인 결과는 해당 관리자에게만 표시됩니다.
+3. 봇은 서버, 채널, 사용자, 사건 및 백업을 다시 확인한 뒤 VM을 정지하고 해당 지점으로 되돌려 시작합니다. 사용한 코드는 같은 시간 구간에 다시 사용할 수 없습니다. 관리자별로 5분 동안 5회까지 검증을 시도할 수 있습니다.
+4. 후보가 없거나 복원이 중단된 경우 Windows에서 `python vmguard.py status`, `data/vmguard.log`, `data/discord-recovery.log`를 확인합니다. 복원 중단 후에는 호스트에서 VM 상태를 확인하고 필요한 수동 조치를 한 뒤 `python vmguard.py unlock`으로 사건 보류를 해제합니다.
+
+새 스냅샷이 성공한 뒤에 이전 스냅샷을 교체합니다. 생성이 실패하면 이전 스냅샷을 유지합니다. VMware에서 직접 만든 스냅샷과 VMGuard 관리 스냅샷 이름은 구분하고 `VMGuard-`로 시작하는 날짜 형식 이름은 프로그램용으로 예약합니다. VM이 꺼졌거나 기존 감지 에이전트의 응답이 끊겼을 때 백업 주기가 밀릴 수 있습니다.
+
+VMware 스냅샷은 VM 디스크와 저장 공간을 공유합니다. 복원하면 해당 지점 이후의 VM 변경 사항이 사라집니다. 경보 분류는 기존 Ubuntu 감지 에이전트의 신호를 사용합니다.
+
+## 호스트 명령과 테스트
 
 | 명령 | 설명 |
-|---|---|
-| `python vmguard.py status` | 상태와 백업 목록 |
-| `python vmguard.py backup` | 지금 백업 |
-| `python vmguard.py restore [이름]` | 수동 복원 (이름을 빼면 최신 백업) |
-| `python vmguard.py unlock` | 자동 동작이 멈췄을 때 재개 |
-
-기록은 `data/vmguard.log`에 남습니다.
-
-## 동작 방식
-
-- 백업이 3개면 가장 오래된 것을 지우고 새로 만듭니다. 직접 만든 스냅샷은 건드리지 않습니다.
-- VM이 꺼져 있으면 백업하지 않습니다.
-- 감지 시각이 아니라 **침입이 시작된 것으로 추정되는 시각 이전**의 가장 최근 백업으로 되돌립니다. 그 이후의 백업은 오염됐을 수 있어 지웁니다.
-- 복원 후 5분 안에 또 감지되면 더 오래된 백업을 쓰고, 남은 것이 없으면 VM을 끄고 멈춥니다.
-- 에이전트의 응답이 3분간 없으면 새 백업을 보류하고 알림을 띄웁니다. 정상 백업이 밀려나지 않게 하기 위해서입니다. `on_agent_silent`를 `"restore"`로 바꾸면 이때도 복원합니다.
-
-## 감지 항목
-
-되돌리기: 미끼 파일 변경, 대량 암호화, 랜섬노트, ClamAV 탐지, 허용 대역 밖의 SSH 로그인,
-여러 번 실패한 뒤 성공한 SSH 로그인, 관리자(UID 0) 계정 추가, `/etc/ld.so.preload` 변경, `/dev/shm`에서 프로그램 실행
-
-기록만: SSH 로그인 실패 반복, 계정/권한/예약작업/SSH 키 파일 변경, `/tmp`에서 프로그램 실행
-
-우분투의 `/etc/vmguard/agent.json`에서 바꿀 수 있습니다. 예를 들어 특정 PC에서만 SSH를 허용하고, 시스템 파일 변경에도 복원하려면:
-
-    {
-      "allowed_login_nets": ["127.0.0.0/8", "203.0.113.10/32"],
-      "actions": {"system-file": "restore"}
-    }
-
-이 설정에서는 프로그램 설치나 암호 변경만으로도 복원될 수 있습니다. 바꾼 뒤 `sudo systemctl restart vmguard-agent`를 실행하세요.
-미끼 파일을 다시 만들려면(사용자를 추가했을 때 등):
-
-    sudo systemctl stop vmguard-agent
-    sudo python3 /opt/vmguard/vmguard_agent.py --rebaseline
-    sudo systemctl start vmguard-agent
-
-## 감지 시험
-
-**마지막 백업 이후의 작업은 사라집니다.** 중요한 작업을 저장해 두고, `status`에 백업이 1개 이상 보일 때 우분투에서 실행하세요.
-
-    echo test >> ~/000_DO_NOT_TOUCH_vmguard/000_photo.jpg
-
-몇 초 안에 VM이 꺼졌다가 백업 시점으로 돌아오면 정상입니다.
-
-## 한계
-
-- 복원하면 백업 이후의 작업(최대 10분, 상황에 따라 그 이상)이 사라집니다.
-- 침입 경로(약한 암호, 취약점)는 복원 후에도 남습니다. 복원되면 원인을 로그에서 확인하고 암호 변경과 업데이트를 하세요.
-- 백업 3개는 약 30분치입니다. 30분 넘게 들키지 않은 침입은 되돌릴 수 없습니다.
-- 모든 악성코드를 감지하지는 못합니다. root 권한을 얻은 공격자는 에이전트를 속일 수 있습니다.
-- 스냅샷은 VM과 같은 디스크에 있습니다. Windows가 감염되거나 디스크가 고장 나면 함께 잃으므로 중요한 자료는 외장 디스크 등에 따로 백업하세요.
-- 백업하는 동안 우분투가 잠시 멈출 수 있고, 백업마다 VM 메모리 크기만큼의 공간이 더 필요합니다.
+| --- | --- |
+| `python vmguard.py status` | VM 상태, 사건, 복원 후보와 백업 목록 |
+| `python vmguard.py backup` | 지금 백업. 사건 검토 중에는 보류 |
+| `python vmguard.py restore [이름]` | Windows 호스트에서 확인 후 수동 복원 |
+| `python vmguard.py unlock` | 호스트 관리자가 사건 검토를 종료하고 백업 재개 |
+| `python -m unittest discover -s tests` | Windows에서 Discord 의존성 설치 후 가짜 VMware로 검증 |

@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT), str(ROOT / "guest")]
@@ -78,7 +79,8 @@ class HostTest(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.clock = Clock()
         self.vm = FakeVM(self.clock)
-        self.cfg = dict(vmguard.DEFAULTS, vmx=str(Path(tmp.name) / "x.vmx"), data_dir=tmp.name, min_free_gb=0)
+        self.cfg = dict(vmguard.DEFAULTS, vmx=str(Path(tmp.name) / "x.vmx"), data_dir=tmp.name,
+                        min_free_gb=0, discord_approval=False, max_backups=3)
         self.popups = []
         self.g = self.new_guard()
 
@@ -201,6 +203,92 @@ class HostTest(unittest.TestCase):
         self.assertEqual(len(self.ours()), 1)
 
 
+class DiscordRecoveryTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.clock = Clock()
+        self.vm = FakeVM(self.clock)
+        self.cfg = dict(vmguard.DEFAULTS, vmx=str(Path(temp.name) / "x.vmx"),
+                        data_dir=temp.name, min_free_gb=0, popup=False)
+        self.guard = vmguard.Guard(self.cfg, self.vm, self.clock)
+
+    def test_rotation_preserves_last_good_backup_if_creation_fails(self):
+        first = self.guard.backup()
+        self.clock.t += 600
+        with patch.object(self.vm, "snapshot", side_effect=vmguard.VmError("snapshot")):
+            with self.assertRaises(vmguard.VmError):
+                self.guard.backup()
+        self.assertEqual(self.vm.names, ["my-own", first])
+        second = self.guard.backup()
+        self.assertNotEqual(first, second)
+        self.assertEqual(self.vm.names, ["my-own", second])
+
+    def test_alert_persists_before_candidate_lookup_and_pauses_rotation(self):
+        first = self.guard.backup()
+        self.clock.t += 590
+        self.vm.alert = {"rule": "canary", "detail": "local detail", "age": 1}
+        self.guard.tick()
+        self.vm.fail_list = 1
+        self.clock.t += 3
+        with self.assertRaises(vmguard.VmError):
+            self.guard.tick()
+        self.assertEqual(self.guard.state["incident"]["status"], "selecting")
+        self.guard = vmguard.Guard(self.cfg, self.vm, self.clock)
+        self.clock.t += 900
+        self.guard.tick()
+        self.assertEqual(self.guard.state["incident"]["target"], first)
+        self.assertEqual(self.vm.names, ["my-own", first])
+        self.assertEqual(self.vm.reverted, [])
+        self.assertTrue(self.vm.running)
+
+    def test_newer_snapshot_is_not_offered(self):
+        self.guard.backup()
+        self.guard.respond("canary", "", 120)
+        self.assertIsNone(self.guard.state["incident"]["target"])
+
+    def test_only_allowed_admin_and_current_otp_can_restore_once(self):
+        import pyotp
+        from discord_recovery import Recovery
+
+        target = self.guard.backup()
+        self.clock.t += 60
+        self.guard.respond("canary", "", 0)
+        incident = self.guard.state["incident"]
+        incident["message_id"] = 42
+        self.guard.save_state()
+        auth = pyotp.TOTP(pyotp.random_base32())
+        bot_guard = vmguard.Guard(self.cfg, self.vm, self.clock)
+        recovery = Recovery(bot_guard, {7: auth}, self.clock)
+        code = auth.at(int(self.clock()))
+        recovery.approve(42, incident["id"], 8, code)
+        recovery.approve(99, incident["id"], 7, code)
+        recovery.approve(42, incident["id"], 7, code + "0")
+        self.assertEqual(self.vm.reverted, [])
+        recovery.approve(42, incident["id"], 7, code)
+        recovery.approve(42, incident["id"], 7, code)
+        bot_guard.load_state()
+        self.assertEqual(self.vm.reverted, [target])
+        self.assertEqual(bot_guard.state["incident"]["status"], "restored")
+        self.assertEqual(bot_guard.state["otp_steps"]["7"], int(self.clock()) // 30)
+        self.assertEqual(bot_guard.state["incident"]["approved_by"], "7")
+
+    def test_failed_prune_can_retry_without_creating_another_backup(self):
+        first = self.guard.backup()
+        self.clock.t += 600
+        with patch.object(self.vm, "delete", side_effect=vmguard.VmError("delete")):
+            with self.assertRaises(vmguard.VmError):
+                self.guard.backup()
+        latest = self.guard.backups()[-1][0]
+        self.assertIn(first, self.vm.names)
+        self.assertTrue(self.guard.state["rotation_pending"])
+        self.guard = vmguard.Guard(self.cfg, self.vm, self.clock)
+        self.guard.tick()
+        self.clock.t += 16
+        self.guard.tick()
+        self.assertEqual(self.vm.names, ["my-own", latest])
+
+
 class SetupTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -229,12 +317,18 @@ class SetupTest(unittest.TestCase):
     def test_config_keeps_user_settings_and_loads(self):
         vmx = self.make_vm("u", "ubuntu-64")
         path = self.dir / "config.json"
-        path.write_text('{"vmrun": "X:/old", "vmx": "X:/old.vmx", "max_backups": 2}', encoding="utf-8")
+        path.write_text(json.dumps({"vmrun": "X:/old", "vmx": "X:/old.vmx", "max_backups": 2,
+                                    "discord_approval": False}), encoding="utf-8")
         with self.assertRaises(SystemExit):
             vmguard.load_config(path)
         setup.write_config(path, sys.executable, vmx, setup.vmx_info(vmx))
         cfg = vmguard.load_config(path)
         self.assertEqual((cfg["vmx"], cfg["max_backups"], cfg["min_free_gb"]), (vmx, 2, 21))
+        stored = json.loads(path.read_text(encoding="utf-8"))
+        stored.update(discord_approval=True, backup_interval_sec=180)
+        path.write_text(json.dumps(stored), encoding="utf-8")
+        cfg = vmguard.load_config(path)
+        self.assertEqual((cfg["max_backups"], cfg["backup_interval_sec"]), (1, 600))
 
     def test_encrypted_vm_is_recognised(self):
         self.assertTrue(setup.vmx_info(self.make_vm("e", "ubuntu-64", extra='encryption.keySafe = "x"'))["encrypted"])
