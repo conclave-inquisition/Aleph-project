@@ -104,7 +104,8 @@ def choose_vm(vms):
 def write_config(path, vmrun, vmx, info):
     """PC마다 다른 값만 바꾸고 사용자가 정한 나머지 설정은 유지한다."""
     cfg = {k: vmguard.DEFAULTS[k] for k in (
-        "backup_interval_sec", "max_backups", "safety_margin_sec", "on_agent_silent", "start_mode", "popup")}
+        "backup_interval_sec", "max_backups", "discord_approval", "safety_margin_sec",
+        "on_agent_silent", "start_mode", "popup")}
     if path.exists():
         cfg.update(json.loads(path.read_text(encoding="utf-8-sig")))
     # 백업마다 VM 메모리만큼 공간을 쓰므로 메모리가 큰 VM은 여유를 더 둔다
