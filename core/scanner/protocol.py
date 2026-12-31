@@ -37,7 +37,10 @@ ALLOWED_CATEGORIES = {
 
 ToolName = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_-]{0,31}$")]
 ErrorCode = Annotated[str, Field(pattern=r"^P1_[A-Z0-9_]{1,60}$")]
-RelPath = Annotated[str, Field(min_length=1, max_length=400)]
+RelPath = Annotated[str, Field(min_length=1, max_length=400, pattern=r"^[^\x00]+$")]
+Text = Annotated[str, Field(pattern=r"^[^\x00]*$")]  # NUL 은 DB 에 저장할 수 없다
+Int32 = Annotated[int, Field(ge=-(2**31), le=2**31 - 1)]  # DB INTEGER 범위
+Line = Annotated[int, Field(ge=1, le=2**31 - 1)]
 
 
 class _Strict(BaseModel):
@@ -52,9 +55,9 @@ class ScanRequest(_Strict):
 
 class ToolRun(_Strict):
     name: ToolName
-    version: Optional[str] = Field(default=None, max_length=40)
+    version: Optional[Text] = Field(default=None, max_length=32)  # DB VARCHAR(32)
     status: Literal["COMPLETED", "FAILED", "TIMEOUT"]
-    exit_code: Optional[int] = None
+    exit_code: Optional[Int32] = None
     error_code: Optional[ErrorCode] = None
     duration_ms: int = Field(ge=0)
     findings_count: int = Field(default=0, ge=0)
@@ -71,12 +74,12 @@ class ScannerFinding(_Strict):
     rule_id: str = Field(pattern=r"^[A-Za-z0-9._-]{1,120}$")
     category: FindingCategory
     severity: Severity
-    title: str = Field(min_length=1, max_length=200)
-    description: str = Field(max_length=1000)
-    remediation: Optional[str] = Field(default=None, max_length=500)
+    title: Text = Field(min_length=1, max_length=200)
+    description: Text = Field(max_length=1000)
+    remediation: Optional[Text] = Field(default=None, max_length=500)
     path: RelPath
-    start_line: Optional[int] = Field(default=None, ge=1)
-    end_line: Optional[int] = Field(default=None, ge=1)
+    start_line: Optional[Line] = None
+    end_line: Optional[Line] = None
     confidence: Optional[float] = Field(default=None, ge=0, le=1)
 
     @model_validator(mode="after")

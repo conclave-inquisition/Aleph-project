@@ -1,5 +1,5 @@
 """
-커밋사르(Commissar) 게이트 코어 v0.3 — PART 3A
+커밋사르(Commissar) 게이트 코어 v0.4 — PART 3A
 
 엔드포인트
   POST /api/v1/code-gate/scan        HMAC 서명·타임스탬프·멱등키 검증 → 입구 차단 → (PART 1 → 2A → 2B) → 판정
@@ -49,6 +49,7 @@ from contracts.models_v1_2_3 import (
     AnalyzerExecution,
     CodeGateRequest,
     Decision,
+    ExecutionStatus,
     FindingBundle,
     RequiredCheckStatus,
     RiskAssessment,
@@ -68,10 +69,18 @@ from core.app.bundle import (
     run_dir_path,
     workspace_root,
 )
-from core.app.interfaces import AIAnalyzer, DecisionEngine, DecisionOutcome, ScanContext, StaticAnalyzer
+from core.app.hard_block import is_hard_block
+from core.app.interfaces import (
+    AIAnalysisOutput,
+    AIAnalyzer,
+    DecisionEngine,
+    DecisionOutcome,
+    ScanContext,
+    StaticAnalyzer,
+)
 from core.app.prescan import prescan
 
-CORE_VERSION = "0.3"
+CORE_VERSION = "0.4"
 log = logging.getLogger("commissar.core")
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
@@ -82,9 +91,10 @@ HMAC_SECRET = os.environ.get("GATE_HMAC_SECRET", "").encode()
 MAX_SKEW = int(os.environ.get("GATE_MAX_SKEW_SECONDS", "300"))
 MAX_BODY = int(os.environ.get("GATE_MAX_BODY_BYTES", str(1024 * 1024)))
 ADMIN_USERS = [u.strip() for u in os.environ.get("CODEGATE_ADMIN_USERS", "").split(",") if u.strip()]
-PLUGIN_STATIC = os.environ.get("COMMISSAR_STATIC_ANALYZER", "core.app.plugins.static_stub:StubStaticAnalyzer")
-PLUGIN_AI = os.environ.get("COMMISSAR_AI_ANALYZER", "core.app.plugins.ai_stub:StubAIAnalyzer")
-PLUGIN_DECISION = os.environ.get("COMMISSAR_DECISION_ENGINE", "core.app.plugins.decision_rules:RuleBasedDecisionEngine")
+# 값이 비어 있어도(.env.example 그대로) 기본 모듈을 쓴다
+PLUGIN_STATIC = os.environ.get("COMMISSAR_STATIC_ANALYZER") or "core.app.plugins.static_stub:StubStaticAnalyzer"
+PLUGIN_AI = os.environ.get("COMMISSAR_AI_ANALYZER") or "core.app.plugins.ai_stub:StubAIAnalyzer"
+PLUGIN_DECISION = os.environ.get("COMMISSAR_DECISION_ENGINE") or "core.app.plugins.decision_rules:RuleBasedDecisionEngine"
 
 CHECK_STATUS = {Decision.PASS: RequiredCheckStatus.SUCCESS, Decision.REVIEW: RequiredCheckStatus.PENDING,
                 Decision.BLOCK: RequiredCheckStatus.FAILURE, Decision.ERROR: RequiredCheckStatus.FAILURE}
@@ -437,7 +447,14 @@ async def process_run(req: CodeGateRequest, run_id: UUID, workspace: Path | None
         for f in static.findings:
             if f.run_id != run_id:
                 raise ValueError("모듈이 다른 run_id 의 결과를 반환했습니다")
-        ai_out = await S.ai.analyze(ctx, static.findings)
+        # 확정 차단이거나 필수 도구가 끝나지 않았으면 코드를 AI 로 보내지 않는다.
+        unfinished = not static.executions or any(
+            item.required and item.execution_status != ExecutionStatus.COMPLETED for item in static.executions
+        )
+        if unfinished or any(is_hard_block(item) for item in static.findings):
+            ai_out = AIAnalysisOutput()
+        else:
+            ai_out = await S.ai.analyze(ctx, static.findings)
         for item in list(ai_out.results) + list(ai_out.new_findings):
             if item.run_id != run_id:
                 raise ValueError("모듈이 다른 run_id 의 결과를 반환했습니다")
