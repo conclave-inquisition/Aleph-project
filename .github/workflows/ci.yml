@@ -17,6 +17,12 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install -r requirements-dev.txt
+      - run: |
+          python -m venv "$HOME/tools"
+          "$HOME/tools/bin/pip" install -r modules/p1/requirements-tools.txt
+          mkdir -p "$HOME/toolbin"
+          ln -s "$HOME/tools/bin/semgrep" "$HOME/tools/bin/ruff" "$HOME/toolbin/"
+          echo "$HOME/toolbin" >> "$GITHUB_PATH"
       - run: pytest -q
 
   secret-scan:

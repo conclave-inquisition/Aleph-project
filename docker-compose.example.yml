@@ -6,6 +6,10 @@
 # 묶음을 쓰는 경우(COMMISSAR_BUNDLE_MODE=required) 호스트에 작업 폴더를 먼저 만든다.
 #   sudo install -d -o 10001 -g 10001 -m 700 /var/lib/commissar/ws
 # Core 는 묶음 대기 목록을 이 프로세스 메모리에만 둔다. commissar-core 는 워커 1개만 둔다.
+# 스캐너를 켜려면 .env.example 의 scanner.env 구역 값만 담아 scanner.env 를 만들고, core.env 에서
+#   COMMISSAR_STATIC_ANALYZER 와 SCANNER_TOKEN(같은 값)을 채운 뒤 --profile scanner 를 붙인다.
+#   COMMISSAR_BUNDLE_MODE=required docker compose -f docker-compose.example.yml --profile scanner up -d --build
+# docker.sock 은 어느 서비스에도 연결하지 않는다.
 services:
   commissar-db:
     image: postgres:15-alpine
@@ -27,7 +31,7 @@ services:
     build:
       context: .
       dockerfile: core/Dockerfile
-    image: commissar-core:0.3
+    image: commissar-core:0.4
     container_name: commissar-core
     env_file: ./core.env            # PGPASSWORD, GATE_HMAC_SECRET
     environment:
@@ -37,20 +41,55 @@ services:
       # 기본 off. required 로 켜기 전에 gate_cli 를 먼저 바꾼다.
       COMMISSAR_BUNDLE_MODE: ${COMMISSAR_BUNDLE_MODE:-off}
       COMMISSAR_WORKSPACE_ROOT: /var/lib/commissar/ws
+      # 스캐너 주소. 호스트에 포트를 열지 않는다. 토큰은 core.env 의 SCANNER_TOKEN.
+      COMMISSAR_SCANNER_URL: http://commissar-scanner:8090
     depends_on:
       commissar-db:
         condition: service_healthy
     ports:
       - "127.0.0.1:8088:8088"       # 운영에서는 CI 실행 구역에서만 접근하도록 방화벽으로 제한
     # 루트 파일시스템은 read_only 를 유지한다. 쓸 수 있는 곳은 이 마운트뿐이다.
-    # PART 1 이 docker run --mount type=bind,source=/var/lib/commissar/ws 로 같은 경로를 봐야 하므로
-    # 호스트 경로와 컨테이너 경로를 같게 둔다. 소유 uid 10001, 권한 700.
+    # 호스트 경로와 컨테이너 경로를 같게 둔다. 스캐너가 같은 경로를 읽기 전용으로 본다.
+    # 소유 uid 10001, 권한 700.
     volumes:
       - /var/lib/commissar/ws:/var/lib/commissar/ws
-    networks: [commissar-net]
+    networks: [commissar-net, scanner-net]
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+  commissar-scanner:
+    build:
+      context: .
+      dockerfile: core/scanner/Dockerfile
+    image: commissar-scanner:0.4
+    container_name: commissar-scanner
+    profiles: [scanner]
+    init: true                      # 검사 도구가 남긴 끝난 프로세스를 거둔다. 없으면 쌓여서 pids_limit 에 걸린다
+    # SCANNER_TOKEN, COMMISSAR_SCAN_ENGINE. DB·HMAC·AI·VirusTotal 비밀은 넣지 않는다.
+    env_file: ./scanner.env
+    environment:
+      HOME: /tmp
+      COMMISSAR_WORKSPACE_ROOT: /var/lib/commissar/ws
+    # 작업 폴더는 Core 와 같은 경로. 스캐너는 읽기만 한다.
+    volumes:
+      - /var/lib/commissar/ws:/var/lib/commissar/ws:ro
+    # 포트는 공개하지 않는다. scanner-net 안의 Core 만 접근한다.
+    networks: [scanner-net]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 1g
+    cpus: 1.5
+    pids_limit: 256
+    tmpfs:
+      - /tmp:size=128m,mode=1777
+    healthcheck:
+      # 표준 라이브러리만. 토큰을 보내지 않고, 프록시 환경변수도 쓰지 않는다.
+      test: ["CMD", "python", "-c", "import http.client; c=http.client.HTTPConnection('127.0.0.1',8090,timeout=2); c.request('GET','/health'); r=c.getresponse(); raise SystemExit(0 if r.status==200 else 1)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
   commissar-worker:                 # Outbox 워커: 판정 기록 → events.json(Wazuh) / Shuffle
     build:
       context: .
@@ -83,4 +122,6 @@ volumes:
   commissar-db:
 networks:
   commissar-net:
+  scanner-net:
+    internal: true
 # END OF docker-compose.example.yml
