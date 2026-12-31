@@ -1,0 +1,52 @@
+rules:
+  - id: commissar.sabotage.date-trigger
+    languages: [python]
+    severity: WARNING
+    message: 코드에 적힌 고정 날짜를 기준으로 테스트를 실패시키거나 건너뛰거나 종료합니다.
+    metadata:
+      commissar:
+        category: SAST
+        severity: MEDIUM
+        title: 고정 날짜에 따라 동작이 바뀌는 코드
+    patterns:
+      - pattern-either:
+          - pattern: |
+              if <... date($Y, $M, $D) ...>:
+                  ...
+          - pattern: |
+              if <... datetime($Y, $M, $D, ...) ...>:
+                  ...
+          - pattern: |
+              if <... datetime.date($Y, $M, $D) ...>:
+                  ...
+          - pattern: |
+              if <... datetime.datetime($Y, $M, $D, ...) ...>:
+                  ...
+      - metavariable-regex:
+          metavariable: $Y
+          regex: ^\d{4}$
+      - pattern-either:
+          - pattern: |
+              if $C:
+                  ...
+                  pytest.fail(...)
+          - pattern: |
+              if $C:
+                  ...
+                  pytest.skip(...)
+          - pattern: |
+              if $C:
+                  ...
+                  sys.exit(...)
+          - pattern: |
+              if $C:
+                  ...
+                  os._exit(...)
+          - pattern: |
+              if $C:
+                  ...
+                  raise $E
+          - pattern: |
+              if $C:
+                  ...
+                  assert False, ...
