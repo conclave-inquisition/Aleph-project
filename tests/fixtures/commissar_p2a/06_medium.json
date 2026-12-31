@@ -1,0 +1,60 @@
+{
+  "executions": [
+    {
+      "analyzer_execution_id": "83467579-9bac-48eb-9678-ebf4f2ac797c",
+      "run_id": "15f20d9f-85c4-4085-a589-36e436d1d00d",
+      "analyzer_name": "semgrep",
+      "analyzer_category": "SAST",
+      "required": true,
+      "execution_status": "COMPLETED",
+      "exit_code": 1,
+      "findings_count": 1,
+      "error_code": null,
+      "started_at": "2026-12-31T00:05:00+00:00",
+      "completed_at": "2026-12-31T00:05:01+00:00"
+    },
+    {
+      "analyzer_execution_id": "003b525f-0514-4ad5-bf4b-b25e7670a3e6",
+      "run_id": "15f20d9f-85c4-4085-a589-36e436d1d00d",
+      "analyzer_name": "gitleaks",
+      "analyzer_category": "SECRET",
+      "required": true,
+      "execution_status": "COMPLETED",
+      "exit_code": 0,
+      "findings_count": 0,
+      "error_code": null,
+      "started_at": "2026-12-31T00:05:02+00:00",
+      "completed_at": "2026-12-31T00:05:03+00:00"
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "263fcd9e-3e01-4fc3-a9b1-f7e465db6328",
+      "run_id": "15f20d9f-85c4-4085-a589-36e436d1d00d",
+      "occurrence_id": "e4ae4358-9040-4a54-a5e8-75b395c8b2e9",
+      "repository_full_name": "example-owner/qa-dummy",
+      "fingerprint": "sha256:0e5fe6a2a7ca33a46038aeff1deb5ed387f4081bfd60c54af15fcfa6758a27f8",
+      "rule_id": "demo.medium",
+      "analyzer_name": "semgrep",
+      "category": "SAST",
+      "severity": "MEDIUM",
+      "title": "입력 검증 위치 변경",
+      "description": "검증 책임이 공통 함수로 이동했습니다. 모든 호출 경로에 적용되는지는 확인이 필요합니다.",
+      "file_path": "app/main.py",
+      "start_line": 24,
+      "end_line": 24,
+      "observed_at": "2026-12-31T00:05:01+00:00",
+      "evidences": [
+        {
+          "evidence_id": "27d8bbbd-944c-4ae5-9eb0-14fc423ec3f7",
+          "finding_id": "263fcd9e-3e01-4fc3-a9b1-f7e465db6328",
+          "occurrence_id": "e4ae4358-9040-4a54-a5e8-75b395c8b2e9",
+          "evidence_type": "SUMMARY",
+          "redaction_status": "SANITIZED",
+          "sanitized_content": "입력 검증을 공통 함수로 이동함. 호출 경로 정보는 생략됨.",
+          "created_at": "2026-12-31T00:05:01+00:00"
+        }
+      ]
+    }
+  ]
+}

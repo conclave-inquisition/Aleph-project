@@ -1,0 +1,66 @@
+{
+  "executions": [
+    {
+      "analyzer_execution_id": "1c624b7a-daa5-42fb-a221-ca9ea680a022",
+      "run_id": "032a4e30-ca43-47ff-913b-5a66101678d6",
+      "analyzer_name": "semgrep",
+      "analyzer_category": "SAST",
+      "required": true,
+      "execution_status": "COMPLETED",
+      "exit_code": 0,
+      "findings_count": 0,
+      "error_code": null,
+      "started_at": "2026-12-31T00:07:00+00:00",
+      "completed_at": "2026-12-31T00:07:01+00:00"
+    },
+    {
+      "analyzer_execution_id": "706d23df-d47d-4292-aa8d-907d4522f61d",
+      "run_id": "032a4e30-ca43-47ff-913b-5a66101678d6",
+      "analyzer_name": "gitleaks",
+      "analyzer_category": "SECRET",
+      "required": true,
+      "execution_status": "COMPLETED",
+      "exit_code": 23,
+      "findings_count": 1,
+      "error_code": null,
+      "started_at": "2026-12-31T00:07:02+00:00",
+      "completed_at": "2026-12-31T00:07:03+00:00"
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "0427cae9-df9f-40e4-b00e-89f73301da95",
+      "run_id": "032a4e30-ca43-47ff-913b-5a66101678d6",
+      "occurrence_id": "747ab91e-1783-4b13-abdf-f27786617c3c",
+      "repository_full_name": "example-owner/qa-dummy",
+      "fingerprint": "sha256:327d5f59a50d99e95388954a79048b8d085ae41bac8034e2659bd6ac4931273b",
+      "rule_id": "demo.secret",
+      "analyzer_name": "gitleaks",
+      "category": "SECRET",
+      "severity": "CRITICAL",
+      "title": "비밀정보 노출 의심",
+      "description": "비밀값을 포함하지 않는 가상 탐지입니다.",
+      "file_path": "app/main.py",
+      "start_line": 51,
+      "end_line": 51,
+      "observed_at": "2026-12-31T00:07:03+00:00",
+      "evidences": [
+        {
+          "evidence_id": "3444d5ba-112e-4572-9df9-993ff38c141d",
+          "finding_id": "0427cae9-df9f-40e4-b00e-89f73301da95",
+          "occurrence_id": "747ab91e-1783-4b13-abdf-f27786617c3c",
+          "evidence_type": "SUMMARY",
+          "redaction_status": "SANITIZED",
+          "sanitized_content": "[REDACTED]",
+          "created_at": "2026-12-31T00:07:03+00:00"
+        }
+      ],
+      "credential_detail": {
+        "finding_id": "0427cae9-df9f-40e4-b00e-89f73301da95",
+        "credential_type": "UNKNOWN",
+        "credential_provider": "UNKNOWN",
+        "detection_method": "SYNTHETIC"
+      }
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+{
+  "executions": [
+    {
+      "analyzer_execution_id": "361ef3ac-0723-4c68-aece-b362b8c241bb",
+      "run_id": "ea0d0382-58d1-4f37-b8ab-245cc8d42774",
+      "analyzer_name": "semgrep",
+      "analyzer_category": "SAST",
+      "required": true,
+      "execution_status": "COMPLETED",
+      "exit_code": 1,
+      "findings_count": 1,
+      "error_code": null,
+      "started_at": "2026-12-31T00:04:00+00:00",
+      "completed_at": "2026-12-31T00:04:01+00:00"
+    },
+    {
+      "analyzer_execution_id": "874ab58a-352d-4784-b1e6-144eeedb43ce",
+      "run_id": "ea0d0382-58d1-4f37-b8ab-245cc8d42774",
+      "analyzer_name": "gitleaks",
+      "analyzer_category": "SECRET",
+      "required": true,
+      "execution_status": "COMPLETED",
+      "exit_code": 0,
+      "findings_count": 0,
+      "error_code": null,
+      "started_at": "2026-12-31T00:04:02+00:00",
+      "completed_at": "2026-12-31T00:04:03+00:00"
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "d8632a7f-2861-41da-b7b6-cf3be3591bd7",
+      "run_id": "ea0d0382-58d1-4f37-b8ab-245cc8d42774",
+      "occurrence_id": "af591187-5fb6-4a94-bf1d-1505fbc73f00",
+      "repository_full_name": "example-owner/qa-dummy",
+      "fingerprint": "sha256:6557af88e0ce61705f1d3360d2645003f8d9f85e3bb65bfc21fd8e47b8c7b62c",
+      "rule_id": "demo.low",
+      "analyzer_name": "semgrep",
+      "category": "SAST",
+      "severity": "LOW",
+      "title": "진단 메시지 변경",
+      "description": "메시지에 표시되는 항목의 범위를 확인합니다.",
+      "file_path": "app/main.py",
+      "start_line": 8,
+      "end_line": 8,
+      "observed_at": "2026-12-31T00:04:01+00:00",
+      "evidences": [
+        {
+          "evidence_id": "c297ffae-4477-4b32-a345-319e7face19b",
+          "finding_id": "d8632a7f-2861-41da-b7b6-cf3be3591bd7",
+          "occurrence_id": "af591187-5fb6-4a94-bf1d-1505fbc73f00",
+          "evidence_type": "SUMMARY",
+          "redaction_status": "NOT_REQUIRED",
+          "sanitized_content": null,
+          "created_at": "2026-12-31T00:04:01+00:00"
+        }
+      ]
+    }
+  ]
+}

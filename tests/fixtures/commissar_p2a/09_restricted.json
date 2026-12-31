@@ -1,0 +1,60 @@
+{
+  "executions": [
+    {
+      "analyzer_execution_id": "5c374f50-6998-4897-a9c4-5ae1eab67da5",
+      "run_id": "ad5fd8d3-3123-48f5-9f9b-592175c07949",
+      "analyzer_name": "semgrep",
+      "analyzer_category": "SAST",
+      "required": true,
+      "execution_status": "COMPLETED",
+      "exit_code": 1,
+      "findings_count": 1,
+      "error_code": null,
+      "started_at": "2026-12-31T00:08:00+00:00",
+      "completed_at": "2026-12-31T00:08:01+00:00"
+    },
+    {
+      "analyzer_execution_id": "389cfb95-c7d0-4b16-a7a8-46d163572e92",
+      "run_id": "ad5fd8d3-3123-48f5-9f9b-592175c07949",
+      "analyzer_name": "gitleaks",
+      "analyzer_category": "SECRET",
+      "required": true,
+      "execution_status": "COMPLETED",
+      "exit_code": 0,
+      "findings_count": 0,
+      "error_code": null,
+      "started_at": "2026-12-31T00:08:02+00:00",
+      "completed_at": "2026-12-31T00:08:03+00:00"
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "ace0ab97-829b-4c65-8d5d-4fd54e5f2491",
+      "run_id": "ad5fd8d3-3123-48f5-9f9b-592175c07949",
+      "occurrence_id": "7fa38cd8-5eeb-4f89-b51b-a7734e83a5c0",
+      "repository_full_name": "example-owner/qa-dummy",
+      "fingerprint": "sha256:5fa017cdbd4247c34c4bd8efdd25ab0e56b2e98c388e71fe3e9c8d78ecd82f30",
+      "rule_id": "demo.restricted",
+      "analyzer_name": "semgrep",
+      "category": "SAST",
+      "severity": "LOW",
+      "title": "제한된 증적",
+      "description": "전송 제한 상태에 대한 시험입니다.",
+      "file_path": "app/main.py",
+      "start_line": 63,
+      "end_line": 63,
+      "observed_at": "2026-12-31T00:08:01+00:00",
+      "evidences": [
+        {
+          "evidence_id": "deb3a2ce-05c1-4893-b4e9-892a1b87a919",
+          "finding_id": "ace0ab97-829b-4c65-8d5d-4fd54e5f2491",
+          "occurrence_id": "7fa38cd8-5eeb-4f89-b51b-a7734e83a5c0",
+          "evidence_type": "SUMMARY",
+          "redaction_status": "RESTRICTED",
+          "sanitized_content": null,
+          "created_at": "2026-12-31T00:08:01+00:00"
+        }
+      ]
+    }
+  ]
+}

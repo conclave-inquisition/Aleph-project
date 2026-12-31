@@ -1,0 +1,122 @@
+{
+  "executions": [
+    {
+      "analyzer_execution_id": "de237e3f-9ba6-4806-8003-e7293891e3e2",
+      "run_id": "805f451e-c71f-4373-85ae-77c25f1770f2",
+      "analyzer_name": "semgrep",
+      "analyzer_category": "SAST",
+      "required": true,
+      "execution_status": "COMPLETED",
+      "exit_code": 1,
+      "findings_count": 2,
+      "error_code": null,
+      "started_at": "2026-12-31T00:10:00+00:00",
+      "completed_at": "2026-12-31T00:10:01+00:00"
+    },
+    {
+      "analyzer_execution_id": "158efd93-2b6a-430b-9ec2-5bcd7fa0ac33",
+      "run_id": "805f451e-c71f-4373-85ae-77c25f1770f2",
+      "analyzer_name": "gitleaks",
+      "analyzer_category": "SECRET",
+      "required": true,
+      "execution_status": "COMPLETED",
+      "exit_code": 23,
+      "findings_count": 1,
+      "error_code": null,
+      "started_at": "2026-12-31T00:10:02+00:00",
+      "completed_at": "2026-12-31T00:10:03+00:00"
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "2d78664c-b05f-4c0b-810c-978444ad2568",
+      "run_id": "805f451e-c71f-4373-85ae-77c25f1770f2",
+      "occurrence_id": "f3f31b76-92f7-4d41-bff5-87b2aea05cda",
+      "repository_full_name": "example-owner/qa-dummy",
+      "fingerprint": "sha256:0e5fe6a2a7ca33a46038aeff1deb5ed387f4081bfd60c54af15fcfa6758a27f8",
+      "rule_id": "demo.medium",
+      "analyzer_name": "semgrep",
+      "category": "SAST",
+      "severity": "MEDIUM",
+      "title": "입력 검증 위치 변경",
+      "description": "검증 책임이 공통 함수로 이동했습니다. 모든 호출 경로에 적용되는지는 확인이 필요합니다.",
+      "file_path": "app/main.py",
+      "start_line": 24,
+      "end_line": 24,
+      "observed_at": "2026-12-31T00:10:01+00:00",
+      "evidences": [
+        {
+          "evidence_id": "31ae4f8a-d7a2-4fac-960c-c3966ac00164",
+          "finding_id": "2d78664c-b05f-4c0b-810c-978444ad2568",
+          "occurrence_id": "f3f31b76-92f7-4d41-bff5-87b2aea05cda",
+          "evidence_type": "SUMMARY",
+          "redaction_status": "SANITIZED",
+          "sanitized_content": "입력 검증을 공통 함수로 이동함. 호출 경로 정보는 생략됨.",
+          "created_at": "2026-12-31T00:10:01+00:00"
+        }
+      ]
+    },
+    {
+      "finding_id": "0a44e79a-e5ed-4e14-8a7a-398ae0a0cc69",
+      "run_id": "805f451e-c71f-4373-85ae-77c25f1770f2",
+      "occurrence_id": "0fc87885-154a-4956-aa50-964ed1c06cdf",
+      "repository_full_name": "example-owner/qa-dummy",
+      "fingerprint": "sha256:6557af88e0ce61705f1d3360d2645003f8d9f85e3bb65bfc21fd8e47b8c7b62c",
+      "rule_id": "demo.low",
+      "analyzer_name": "semgrep",
+      "category": "SAST",
+      "severity": "LOW",
+      "title": "진단 메시지 변경",
+      "description": "메시지에 표시되는 항목의 범위를 확인합니다.",
+      "file_path": "app/main.py",
+      "start_line": 8,
+      "end_line": 8,
+      "observed_at": "2026-12-31T00:10:01+00:00",
+      "evidences": [
+        {
+          "evidence_id": "cd5bd399-128e-4ac1-ada5-a38851faf6a3",
+          "finding_id": "0a44e79a-e5ed-4e14-8a7a-398ae0a0cc69",
+          "occurrence_id": "0fc87885-154a-4956-aa50-964ed1c06cdf",
+          "evidence_type": "SUMMARY",
+          "redaction_status": "NOT_REQUIRED",
+          "sanitized_content": null,
+          "created_at": "2026-12-31T00:10:01+00:00"
+        }
+      ]
+    },
+    {
+      "finding_id": "f0a58be4-2893-4584-bcf0-64fb84c578e2",
+      "run_id": "805f451e-c71f-4373-85ae-77c25f1770f2",
+      "occurrence_id": "1a74b9cb-905d-415f-95b3-01660b942466",
+      "repository_full_name": "example-owner/qa-dummy",
+      "fingerprint": "sha256:327d5f59a50d99e95388954a79048b8d085ae41bac8034e2659bd6ac4931273b",
+      "rule_id": "demo.secret",
+      "analyzer_name": "gitleaks",
+      "category": "SECRET",
+      "severity": "CRITICAL",
+      "title": "비밀정보 노출 의심",
+      "description": "비밀값을 포함하지 않는 가상 탐지입니다.",
+      "file_path": "app/main.py",
+      "start_line": 51,
+      "end_line": 51,
+      "observed_at": "2026-12-31T00:10:03+00:00",
+      "evidences": [
+        {
+          "evidence_id": "ff56ba95-6c63-4b9b-bebe-822ce0562e27",
+          "finding_id": "f0a58be4-2893-4584-bcf0-64fb84c578e2",
+          "occurrence_id": "1a74b9cb-905d-415f-95b3-01660b942466",
+          "evidence_type": "SUMMARY",
+          "redaction_status": "SANITIZED",
+          "sanitized_content": "[REDACTED]",
+          "created_at": "2026-12-31T00:10:03+00:00"
+        }
+      ],
+      "credential_detail": {
+        "finding_id": "f0a58be4-2893-4584-bcf0-64fb84c578e2",
+        "credential_type": "UNKNOWN",
+        "credential_provider": "UNKNOWN",
+        "detection_method": "SYNTHETIC"
+      }
+    }
+  ]
+}

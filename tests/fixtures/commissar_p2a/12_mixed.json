@@ -1,0 +1,60 @@
+{
+  "executions": [
+    {
+      "analyzer_execution_id": "48702ebd-1d63-4985-806d-4162a8dc6547",
+      "run_id": "82f0d977-d320-4489-840c-0e5e081355e2",
+      "analyzer_name": "semgrep",
+      "analyzer_category": "SAST",
+      "required": true,
+      "execution_status": "COMPLETED",
+      "exit_code": 1,
+      "findings_count": 1,
+      "error_code": null,
+      "started_at": "2026-12-31T00:11:00+00:00",
+      "completed_at": "2026-12-31T00:11:01+00:00"
+    },
+    {
+      "analyzer_execution_id": "a7e223bb-2694-4af7-8897-9fd07d067614",
+      "run_id": "82f0d977-d320-4489-840c-0e5e081355e2",
+      "analyzer_name": "gitleaks",
+      "analyzer_category": "SECRET",
+      "required": true,
+      "execution_status": "TIMEOUT",
+      "exit_code": null,
+      "findings_count": 0,
+      "error_code": "P1_SCANNER_TIMEOUT",
+      "started_at": "2026-12-31T00:11:02+00:00",
+      "completed_at": "2026-12-31T00:11:17+00:00"
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "bd22ad7a-cfe8-4c08-83fd-a9ae3e1f20e4",
+      "run_id": "82f0d977-d320-4489-840c-0e5e081355e2",
+      "occurrence_id": "158f4cd7-6ed2-47de-b152-bfdf6707b290",
+      "repository_full_name": "example-owner/qa-dummy",
+      "fingerprint": "sha256:cbeeab0ae50e680e72407ef5288e6ec420e418bbb1b0ffc7ea2502e773476bf5",
+      "rule_id": "demo.high",
+      "analyzer_name": "semgrep",
+      "category": "SAST",
+      "severity": "HIGH",
+      "title": "접근 권한 확인 절차 변경",
+      "description": "권한 확인 범위에 대한 검토가 필요합니다.",
+      "file_path": "app/main.py",
+      "start_line": 42,
+      "end_line": 42,
+      "observed_at": "2026-12-31T00:11:01+00:00",
+      "evidences": [
+        {
+          "evidence_id": "d5659261-b660-4708-b693-6b6390482955",
+          "finding_id": "bd22ad7a-cfe8-4c08-83fd-a9ae3e1f20e4",
+          "occurrence_id": "158f4cd7-6ed2-47de-b152-bfdf6707b290",
+          "evidence_type": "SUMMARY",
+          "redaction_status": "SANITIZED",
+          "sanitized_content": "접근 권한 확인 조건이 변경됨. 원문은 생략됨.",
+          "created_at": "2026-12-31T00:11:01+00:00"
+        }
+      ]
+    }
+  ]
+}

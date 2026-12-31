@@ -1,0 +1,98 @@
+[
+  {
+    "file": "01_clean.json",
+    "title": "필수 검사 완료, 탐지 없음",
+    "kind": "현재 형식",
+    "expected_decision": "REVIEW",
+    "expected_mode": "MOCK",
+    "expected_without_ai": "PASS"
+  },
+  {
+    "file": "02_unconverted.json",
+    "title": "Semgrep 탐지 후 변환 대기",
+    "kind": "현재 형식",
+    "expected_decision": "ERROR",
+    "expected_mode": "MOCK",
+    "expected_without_ai": "ERROR"
+  },
+  {
+    "file": "03_timeout.json",
+    "title": "Gitleaks 시간 초과",
+    "kind": "현재 형식",
+    "expected_decision": "ERROR",
+    "expected_mode": "MOCK",
+    "expected_without_ai": "ERROR"
+  },
+  {
+    "file": "04_workspace.json",
+    "title": "검사 폴더 미제공",
+    "kind": "현재 형식",
+    "expected_decision": "ERROR",
+    "expected_mode": "MOCK",
+    "expected_without_ai": "ERROR"
+  },
+  {
+    "file": "05_low.json",
+    "title": "낮은 위험도 1건",
+    "kind": "변환 후 가정",
+    "expected_decision": "REVIEW",
+    "expected_mode": "MOCK",
+    "expected_without_ai": "PASS"
+  },
+  {
+    "file": "06_medium.json",
+    "title": "입력 검증 변경 1건",
+    "kind": "변환 후 가정",
+    "expected_decision": "REVIEW",
+    "expected_mode": "MOCK",
+    "expected_without_ai": "REVIEW"
+  },
+  {
+    "file": "07_high.json",
+    "title": "높은 위험도 1건",
+    "kind": "변환 후 가정",
+    "expected_decision": "BLOCK",
+    "expected_mode": "MOCK",
+    "expected_without_ai": "BLOCK"
+  },
+  {
+    "file": "08_redacted.json",
+    "title": "비밀정보 흔적 1건, 값 제거",
+    "kind": "변환 후 가정",
+    "expected_decision": "BLOCK",
+    "expected_mode": "MOCK",
+    "expected_without_ai": "BLOCK"
+  },
+  {
+    "file": "09_restricted.json",
+    "title": "전달 제한 증적",
+    "kind": "변환 후 가정",
+    "expected_decision": "REVIEW",
+    "expected_mode": "DEGRADED",
+    "expected_without_ai": "PASS"
+  },
+  {
+    "file": "10_redaction.json",
+    "title": "정제 실패 증적",
+    "kind": "변환 후 가정",
+    "expected_decision": "REVIEW",
+    "expected_mode": "DEGRADED",
+    "expected_without_ai": "PASS"
+  },
+  {
+    "file": "11_multiple.json",
+    "title": "두 검사기에서 총 3건",
+    "kind": "변환 후 가정",
+    "expected_decision": "BLOCK",
+    "expected_mode": "MOCK",
+    "expected_without_ai": "BLOCK"
+  },
+  {
+    "file": "12_mixed.json",
+    "title": "높은 위험도와 필수 검사 장애 동시 발생",
+    "kind": "변환 후 가정",
+    "expected_decision": "BLOCK",
+    "expected_mode": "MOCK",
+    "expected_without_ai": "BLOCK"
+  }
+]
