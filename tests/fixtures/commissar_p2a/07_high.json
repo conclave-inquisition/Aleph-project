@@ -1,0 +1,60 @@
+{
+  "executions": [
+    {
+      "analyzer_execution_id": "72619ee8-3d84-471a-851a-a167bad81bf0",
+      "run_id": "45ff11df-47e9-49b8-a927-da1918753df8",
+      "analyzer_name": "semgrep",
+      "analyzer_category": "SAST",
+      "required": true,
+      "execution_status": "COMPLETED",
+      "exit_code": 1,
+      "findings_count": 1,
+      "error_code": null,
+      "started_at": "2026-12-31T00:06:00+00:00",
+      "completed_at": "2026-12-31T00:06:01+00:00"
+    },
+    {
+      "analyzer_execution_id": "b5b20624-bc86-41a8-9378-7a0274c8c048",
+      "run_id": "45ff11df-47e9-49b8-a927-da1918753df8",
+      "analyzer_name": "gitleaks",
+      "analyzer_category": "SECRET",
+      "required": true,
+      "execution_status": "COMPLETED",
+      "exit_code": 0,
+      "findings_count": 0,
+      "error_code": null,
+      "started_at": "2026-12-31T00:06:02+00:00",
+      "completed_at": "2026-12-31T00:06:03+00:00"
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "86ab0a1c-9be0-4a8a-b4ce-068046c089d2",
+      "run_id": "45ff11df-47e9-49b8-a927-da1918753df8",
+      "occurrence_id": "e43b101d-23c2-4e1e-8c08-1e1095e76606",
+      "repository_full_name": "example-owner/qa-dummy",
+      "fingerprint": "sha256:cbeeab0ae50e680e72407ef5288e6ec420e418bbb1b0ffc7ea2502e773476bf5",
+      "rule_id": "demo.high",
+      "analyzer_name": "semgrep",
+      "category": "SAST",
+      "severity": "HIGH",
+      "title": "접근 권한 확인 절차 변경",
+      "description": "권한 확인 범위에 대한 검토가 필요합니다.",
+      "file_path": "app/main.py",
+      "start_line": 42,
+      "end_line": 42,
+      "observed_at": "2026-12-31T00:06:01+00:00",
+      "evidences": [
+        {
+          "evidence_id": "7db8d5d1-01f7-4ff6-a422-a88bd08a09ce",
+          "finding_id": "86ab0a1c-9be0-4a8a-b4ce-068046c089d2",
+          "occurrence_id": "e43b101d-23c2-4e1e-8c08-1e1095e76606",
+          "evidence_type": "SUMMARY",
+          "redaction_status": "SANITIZED",
+          "sanitized_content": "접근 권한 확인 조건이 변경됨. 원문은 생략됨.",
+          "created_at": "2026-12-31T00:06:01+00:00"
+        }
+      ]
+    }
+  ]
+}

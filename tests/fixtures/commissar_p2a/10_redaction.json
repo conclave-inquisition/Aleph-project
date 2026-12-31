@@ -1,0 +1,60 @@
+{
+  "executions": [
+    {
+      "analyzer_execution_id": "d6b74d55-2888-42e1-be96-9317d7d97ab1",
+      "run_id": "c4639f7f-63a0-4e4d-8943-c985931028a3",
+      "analyzer_name": "semgrep",
+      "analyzer_category": "SAST",
+      "required": true,
+      "execution_status": "COMPLETED",
+      "exit_code": 1,
+      "findings_count": 1,
+      "error_code": null,
+      "started_at": "2026-12-31T00:09:00+00:00",
+      "completed_at": "2026-12-31T00:09:01+00:00"
+    },
+    {
+      "analyzer_execution_id": "0ef78cae-54ac-4e5d-b739-3877b9e72274",
+      "run_id": "c4639f7f-63a0-4e4d-8943-c985931028a3",
+      "analyzer_name": "gitleaks",
+      "analyzer_category": "SECRET",
+      "required": true,
+      "execution_status": "COMPLETED",
+      "exit_code": 0,
+      "findings_count": 0,
+      "error_code": null,
+      "started_at": "2026-12-31T00:09:02+00:00",
+      "completed_at": "2026-12-31T00:09:03+00:00"
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "616c8450-f7dd-4b46-82d0-6b98bc2fe63e",
+      "run_id": "c4639f7f-63a0-4e4d-8943-c985931028a3",
+      "occurrence_id": "fbf98028-9101-405c-a7dd-ca537aaa1194",
+      "repository_full_name": "example-owner/qa-dummy",
+      "fingerprint": "sha256:1126a3509ad8785058a0bdd7e91ed6f4b01ec9851bd79bb26f168a852a5d7b83",
+      "rule_id": "demo.redaction",
+      "analyzer_name": "semgrep",
+      "category": "SAST",
+      "severity": "LOW",
+      "title": "증적 정제 실패",
+      "description": "증적 본문을 비우는 경로를 시험합니다.",
+      "file_path": "app/main.py",
+      "start_line": 70,
+      "end_line": 70,
+      "observed_at": "2026-12-31T00:09:01+00:00",
+      "evidences": [
+        {
+          "evidence_id": "8fdad1f4-245e-4ff0-9842-cde6ad0687f0",
+          "finding_id": "616c8450-f7dd-4b46-82d0-6b98bc2fe63e",
+          "occurrence_id": "fbf98028-9101-405c-a7dd-ca537aaa1194",
+          "evidence_type": "SUMMARY",
+          "redaction_status": "REDACTION_FAILED",
+          "sanitized_content": null,
+          "created_at": "2026-12-31T00:09:01+00:00"
+        }
+      ]
+    }
+  ]
+}

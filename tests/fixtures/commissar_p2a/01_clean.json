@@ -1,0 +1,31 @@
+{
+  "executions": [
+    {
+      "analyzer_execution_id": "25b3096b-1c5a-4203-b65d-c2aaf47aa136",
+      "run_id": "175eb493-99f0-4c16-8c9c-80692ac95247",
+      "analyzer_name": "semgrep",
+      "analyzer_category": "SAST",
+      "required": true,
+      "execution_status": "COMPLETED",
+      "exit_code": 0,
+      "findings_count": 0,
+      "error_code": null,
+      "started_at": "2026-12-31T00:00:00+00:00",
+      "completed_at": "2026-12-31T00:00:01+00:00"
+    },
+    {
+      "analyzer_execution_id": "369d41ec-4e4d-4407-a47c-a354059b472b",
+      "run_id": "175eb493-99f0-4c16-8c9c-80692ac95247",
+      "analyzer_name": "gitleaks",
+      "analyzer_category": "SECRET",
+      "required": true,
+      "execution_status": "COMPLETED",
+      "exit_code": 0,
+      "findings_count": 0,
+      "error_code": null,
+      "started_at": "2026-12-31T00:00:02+00:00",
+      "completed_at": "2026-12-31T00:00:03+00:00"
+    }
+  ],
+  "findings": []
+}
