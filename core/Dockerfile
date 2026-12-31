@@ -1,4 +1,4 @@
-# 빌드: 저장소 루트에서  docker build -f core/Dockerfile -t commissar-core:0.2 .
+# 빌드: 저장소 루트에서  docker build -f core/Dockerfile -t commissar-core:0.4 .
 FROM python:3.11-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PYTHONPATH=/srv
 WORKDIR /srv

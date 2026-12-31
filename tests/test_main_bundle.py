@@ -277,7 +277,7 @@ async def test_bad_bundle_finalizes_inside_transaction(monkeypatch: pytest.Monke
         await put_bundle(run_id, _signed(monkeypatch, "PUT", path, body, "application/gzip"))
     assert err.value.status_code == 400
     assert err.value.detail == "BUNDLE_BAD_ENTRY"
-    assert notes == [("BUNDLE_BAD_ENTRY", "FAILED", "0.3")]
+    assert notes == [("BUNDLE_BAD_ENTRY", "FAILED", main.CORE_VERSION)]
     assert run_id not in S.pending
     assert not (tmp_path / str(run_id)).exists()
 
