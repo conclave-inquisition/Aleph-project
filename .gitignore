@@ -29,3 +29,7 @@ db/
 .DS_Store
 .vscode/
 .idea/
+
+# ---- VMGuard 실행 파일 (PC마다 다름) ----
+infra/vmguard/config.json
+infra/vmguard/data/
