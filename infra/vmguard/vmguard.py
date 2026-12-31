@@ -1,7 +1,7 @@
 """VMGuard 호스트 프로그램 (Windows + VMware Workstation).
 
 - 실행 중인 VM의 스냅샷을 주기적으로 만들고 최대 N개만 유지한다.
-- 우분투 안의 에이전트가 침입을 알리면 침입 이전의 스냅샷으로 되돌린다.
+- 우분투 안의 에이전트가 침입을 알리면 복원 후보를 기록하고 관리자 승인을 기다린다.
 
 에이전트와는 VMware guestinfo 변수로 통신하므로 네트워크나 우분투 암호가 필요 없다.
 
@@ -15,6 +15,7 @@ import datetime as dt
 import json
 import logging
 import logging.handlers
+import math
 import msvcrt
 import os
 import shutil
@@ -22,11 +23,29 @@ import subprocess
 import sys
 import threading
 import time
+import uuid
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 STATUS_VAR = "vmguard.status"  # 게스트에서는 guestinfo.vmguard.status
 log = logging.getLogger("vmguard")
+RULE_LABELS = {
+    "canary": "미끼 파일 변경",
+    "mass-encryption": "대량 암호화 징후",
+    "ransom-note": "랜섬노트 감지",
+    "malware": "악성코드 탐지",
+    "foreign-login": "허용 대역 밖 SSH 로그인",
+    "bruteforce-login": "실패 반복 후 SSH 로그인 성공",
+    "root-account": "UID 0 계정 추가",
+    "preload-rootkit": "ld.so.preload 변경",
+    "shm-process": "공유 메모리 경로에서 프로세스 실행",
+    "bruteforce": "SSH 로그인 실패 반복",
+    "system-file": "시스템 파일 변경",
+    "tmp-process": "임시 경로에서 프로세스 실행",
+    "scan-limit": "파일 감시 한도 초과",
+    "clamav-down": "ClamAV 연결 실패",
+    "agent-silent": "게스트 감지 에이전트 응답 없음",
+}
 
 DEFAULTS = {
     "vmrun": r"C:\Program Files (x86)\VMware\VMware Workstation\vmrun.exe",
@@ -34,7 +53,8 @@ DEFAULTS = {
     "data_dir": "data",
     "snapshot_prefix": "VMGuard-",
     "backup_interval_sec": 600,
-    "max_backups": 3,
+    "max_backups": 1,
+    "discord_approval": True,
     "poll_sec": 3,
     "safety_margin_sec": 30,
     "relapse_window_sec": 300,
@@ -60,6 +80,10 @@ def load_config(path):
     if unknown:
         raise SystemExit(f"config.json에 알 수 없는 항목이 있습니다: {', '.join(sorted(unknown))}")
     cfg.update(user)
+    if type(cfg["discord_approval"]) is not bool:
+        raise SystemExit("discord_approval에는 true 또는 false를 지정하세요.")
+    if cfg["discord_approval"]:
+        cfg.update(backup_interval_sec=600, max_backups=1)
     if cfg["max_backups"] < 1 or cfg["backup_interval_sec"] < 60:
         raise SystemExit("max_backups는 1 이상, backup_interval_sec는 60 이상이어야 합니다.")
     if cfg["on_agent_silent"] not in ("hold", "restore"):
@@ -136,7 +160,9 @@ class Guard:
     def load_state(self):
         vmx = os.path.normcase(os.path.normpath(self.cfg["vmx"]))
         base = {"vmx": vmx, "last_backup": 0, "created": {}, "agent_seen": False,
-                "last_restore": None, "pending": None, "locked": None}
+                "last_restore": None, "pending": None, "locked": None,
+                "incident": None, "discord_warnings": [], "otp_steps": {},
+                "otp_attempts": {}, "rotation_pending": False}
         if self.state_path.exists():
             saved = json.loads(self.state_path.read_text(encoding="utf-8"))
             if saved.get("vmx") == vmx:  # 다른 PC나 다른 VM의 기록은 쓰지 않는다
@@ -214,24 +240,34 @@ class Guard:
         self.save_state()
 
     def backup(self):
+        if self.cfg["discord_approval"] and (self.review_pending() or self.state["pending"] or self.state["locked"]):
+            raise VmError("보안 사건을 검토하는 동안 백업 교체를 보류합니다.")
+        if self.state["rotation_pending"]:
+            self.prune_backups()
         free_gb = shutil.disk_usage(Path(self.cfg["vmx"]).parent).free / 1024 ** 3
         if free_gb < self.cfg["min_free_gb"]:
             raise VmError(f"디스크 여유 공간이 부족합니다 ({free_gb:.1f}GB). 기존 백업은 유지합니다.")
         started = self.now()
-        existing = self.backups()
-        while len(existing) >= self.cfg["max_backups"]:
-            oldest = existing.pop(0)[0]
-            log.info("가장 오래된 백업 삭제: %s", oldest)
-            self._delete(oldest)
         name = self.cfg["snapshot_prefix"] + dt.datetime.fromtimestamp(started).strftime("%Y%m%d-%H%M%S")
+        if any(old == name for old, _ in self.backups()):
+            raise VmError("같은 초에 생성한 백업이 있습니다. 잠시 후 다시 시도하세요.")
         log.info("백업 시작: %s", name)
         self.vm.snapshot(name)
         self.state["created"][name] = self.now()
         self.state["last_backup"] = started
+        self.state["rotation_pending"] = True
         self.save_state()
-        log.info("백업 완료: %s (%.0f초, 보관 %d/%d개)", name, self.now() - started,
-                 len(existing) + 1, self.cfg["max_backups"])
+        self.prune_backups()
+        log.info("백업 완료: %s (%.0f초)", name, self.now() - started)
         return name
+
+    def prune_backups(self):
+        items = self.backups()
+        for name, _ in items[:-self.cfg["max_backups"]]:
+            log.info("가장 오래된 백업 삭제: %s", name)
+            self._delete(name)
+        self.state["rotation_pending"] = False
+        self.save_state()
 
     # ---- 복원 ----
     def lock(self, reason):
@@ -274,8 +310,40 @@ class Guard:
         """침입 경보 처리: 침입 시작 추정 시각 이전의 가장 최근 백업으로 복원."""
         now = self.now()
         onset = now - max(0.0, age) - self.cfg["safety_margin_sec"]
+        if self.cfg["discord_approval"]:
+            self.request_approval(rule, onset)
+            return
         log.critical("침입 감지 [%s] %s (약 %.0f초 전 시작)", rule, detail, age)
         self.recover(rule, detail, onset)
+
+    def request_approval(self, rule, onset):
+        incident = self.state["incident"]
+        if not self.review_pending():
+            incident = {
+                "id": uuid.uuid4().hex, "label": RULE_LABELS.get(rule, "보안 이벤트"),
+                "detected_at": int(self.now()), "onset": onset,
+                "target": None, "message_id": None, "status": "selecting",
+            }
+            self.state["incident"] = incident
+            self.save_state()
+            log.warning("복원 검토 대기: 사건 %s (%s)", incident["id"], incident["label"])
+        if incident["status"] == "selecting":
+            # 후보 조회가 실패해도 사건을 먼저 기록해 백업 교체를 막는다.
+            candidates = [name for name, created in self.backups() if created <= incident["onset"]]
+            incident.update(target=candidates[-1] if candidates else None, status="pending")
+            self.save_state()
+
+    def review_pending(self):
+        incident = self.state["incident"]
+        return bool(incident and incident["status"] != "restored")
+
+    def record_discord_warning(self, warning_id, rule):
+        warnings = self.state["discord_warnings"]
+        if any(w["id"] == warning_id for w in warnings):
+            return
+        warnings.append({"id": warning_id, "label": RULE_LABELS.get(rule, "보안 경고"), "sent": False})
+        self.state["discord_warnings"] = warnings[-50:]
+        self.save_state()
 
     def recover(self, rule, detail, onset):
         # 도중에 오류가 나거나 프로그램이 꺼져도 다음 주기에 이어서 처리한다
@@ -316,12 +384,23 @@ class Guard:
 
     # ---- 주기 처리 ----
     def tick(self):
+        previous_restore = self.state["last_restore"]
         self.load_state()
+        if self.state["last_restore"] != previous_restore:
+            self.reset_agent()
         if self.state["locked"]:
             return
         if self.state["pending"]:
+            if self.cfg["discord_approval"]:
+                self.lock("이전 모드에서 중단된 복원 기록을 호스트에서 확인하세요.")
+                return
             log.warning("끝나지 않은 복원을 이어서 진행합니다.")
             self.recover(**self.state["pending"])
+            return
+        incident = self.state["incident"]
+        if self.cfg["discord_approval"] and self.review_pending():
+            if incident["status"] == "selecting":
+                self.request_approval("", incident["onset"])
             return
         # PC 절전이나 긴 스냅샷 작업으로 멈춰 있던 시간은 에이전트의 침묵으로 세지 않는다
         now, last_tick = self.now(), self.last_tick
@@ -336,12 +415,20 @@ class Guard:
 
         if status:
             for w in status.get("warn") or []:
+                if not isinstance(w, dict) or not isinstance(w.get("id"), str):
+                    continue
                 if w.get("id") not in self.seen_warnings:
                     self.seen_warnings.add(w.get("id"))
                     log.warning("의심 징후 [%s] %s", w.get("rule"), w.get("detail"))
+                    if self.cfg["discord_approval"]:
+                        self.record_discord_warning(w["id"], str(w.get("rule")))
             alert = status.get("alert")
-            if alert:
-                self.respond(str(alert.get("rule")), str(alert.get("detail")), float(alert.get("age", 0)))
+            if isinstance(alert, dict):
+                age = alert.get("age")
+                if type(age) in (float, int) and 0 <= age <= 365 * 86400 and math.isfinite(age):
+                    self.respond(str(alert.get("rule")), str(alert.get("detail")), age)
+                elif self.cfg["discord_approval"]:
+                    self.request_approval(str(alert.get("rule")), 0)
                 return
 
         silent = now - self.changed_at
@@ -352,12 +439,14 @@ class Guard:
                 return
             if not self.silent_reported:
                 self.silent_reported, self.live = True, False
+                if self.cfg["discord_approval"]:
+                    self.record_discord_warning(uuid.uuid4().hex, "agent-silent")
                 log.error("에이전트 응답이 %.0f초간 없습니다. 기존 백업 보호를 위해 새 백업을 보류합니다.", silent)
                 self.notify("우분투 에이전트의 응답이 끊겼습니다.\n악성코드가 종료시켰을 수 있으니 확인하세요.\n"
                             "기존 백업을 보호하기 위해 새 백업을 보류합니다.")
 
         due = now - self.state["last_backup"] >= self.cfg["backup_interval_sec"]
-        if not due or now < self.retry_at:
+        if now < self.retry_at or not (due or self.state["rotation_pending"]):
             return
         if self.state["agent_seen"]:
             if not healthy:
@@ -367,7 +456,10 @@ class Guard:
         else:
             log.warning("에이전트가 설치되지 않았습니다. 백업만 하고 침입 감지는 하지 않습니다.")
         try:
-            self.backup()
+            if due:
+                self.backup()
+            else:
+                self.prune_backups()
         except VmError as e:
             self.retry_at = self.now() + 60
             log.error("백업 실패, 60초 뒤 재시도: %s", e)
@@ -429,6 +521,9 @@ def print_status(guard):
     print("VM      :", "실행 중" if guard.vm.is_running() else "꺼짐")
     print("에이전트:", "연결된 적 있음" if s["agent_seen"] else "연결된 적 없음")
     print("잠금    :", s["locked"] or "없음")
+    if s["incident"]:
+        incident = s["incident"]
+        print("보안 사건:", incident["id"], incident["status"], incident["target"] or "복원 후보 없음")
     items = guard.backups()
     print(f"백업    : {len(items)}/{guard.cfg['max_backups']}개")
     for name, t in items:
@@ -477,7 +572,7 @@ def main():
             if args.cmd == "backup":
                 guard.backup()
             elif args.cmd == "unlock":
-                guard.state.update(locked=None, last_restore=None, pending=None)
+                guard.state.update(locked=None, last_restore=None, pending=None, incident=None)
                 guard.save_state()
                 print("잠금을 해제했습니다.")
             elif args.cmd == "restore":
@@ -492,6 +587,9 @@ def main():
                     if input("계속할까요? (y/N) ").strip().lower() != "y":
                         return
                 guard.restore_to(name)
+                if guard.state["incident"]:
+                    guard.state["incident"].update(status="restored")
+                    guard.save_state()
     except TimeoutError:
         raise SystemExit("다른 작업이 진행 중입니다. 잠시 후 다시 시도하세요.")
     except VmError as e:
